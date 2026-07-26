@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Photobooth — Pernikahan</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#FAF6ED">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Photobooth">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,500&family=Jost:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ivory:#FAF6ED;
+    --ink:#2E2A24;
+    --gold:#C9A66B;
+    --gold-soft:#E4D2AE;
+    --taupe:#8B6F5C;
+    --champagne:#F1E4D3;
+    --berry:#A63D40;
+    --radius:2px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    background:var(--ivory);
+    color:var(--ink);
+    font-family:'Jost', sans-serif;
+    font-weight:300;
+    min-height:100vh;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{
+    font-family:'Cormorant Garamond', serif;
+    font-weight:600;
+    letter-spacing:0.01em;
+  }
+  .mono{
+    font-family:'Space Mono', monospace;
+  }
+  button{
+    font-family:inherit;
+    cursor:pointer;
+    border:none;
+    background:none;
+  }
+  input{font-family:inherit;}
+
+  /* ---------- App shell ---------- */
+  #app{
+    position:relative;
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+  }
+
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:22px 28px;
+    z-index:20;
+  }
+  .brandmark{
+    font-family:'Cormorant Garamond', serif;
+    font-style:italic;
+    font-weight:500;
+    font-size:20px;
+    letter-spacing:0.02em;
+    color:var(--ink);
+  }
+  .drive-status{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.03em;
+    text-transform:uppercase;
+    color:var(--taupe);
+    padding:8px 14px;
+    border:1px solid var(--gold-soft);
+    border-radius:20px;
+    background:rgba(255,255,255,0.4);
+  }
+  .drive-dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--berry);
+    transition:background .3s;
+  }
+  .drive-dot.on{background:#5B7A5A;}
+  .drive-status button{
+    color:var(--ink);
+    font-family:'Jost';
+    font-size:12px;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+
+  .stepper{
+    display:flex;
+    justify-content:center;
+    gap:0;
+    padding:0 20px 8px;
+    flex-wrap:wrap;
+  }
+  .step-chip{
+    font-family:'Space Mono', monospace;
+    font-size:10px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--taupe);
+    padding:6px 14px;
+    position:relative;
+    opacity:0.45;
+    transition:opacity .3s, color .3s;
+  }
+  .step-chip.active{opacity:1; color:var(--berry);}
+  .step-chip.done{opacity:1; color:var(--ink);}
+  .step-chip:not(:last-child)::after{
+    content:'—';
+    position:absolute;
+    right:-2px;
+    color:var(--gold-soft);
+  }
+
+  main{
+    flex:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px 20px 60px;
+  }
+  .screen{
+    width:100%;
+    max-width:640px;
+    display:none;
+    animation:rise .5s ease;
+  }
+  .screen.active{display:block;}
+  @keyframes rise{
+    from{opacity:0; transform:translateY(14px);}
+    to{opacity:1; transform:translateY(0);}
+  }
+
+  /* corner-frame signature element */
+  .framed{
+    position:relative;
+    padding:22px;
+  }
+  .framed::before,.framed::after,
+  .framed .cbl,.framed .cbr{
+    content:'';
+    position:absolute;
+    width:26px; height:26px;
+    border:1.5px solid var(--gold);
+  }
+  .framed::before{ top:0; left:0; border-right:none; border-bottom:none; }
+  .framed::after{ top:0; right:0; border-left:none; border-bottom:none; }
+  .framed .cbl{ bottom:0; left:0; border-right:none; border-top:none; }
+  .framed .cbr{ bottom:0; right:0; border-left:none; border-top:none; }
+
+  /* ---------- Welcome ---------- */
+  .welcome{ text-align:center; }
+  .eyebrow{
+    font-family:'Space Mono', monospace;
+    font-size:11px;
+    letter-spacing:0.25em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:18px;
+  }
+  .welcome h1{
+    font-size:clamp(38px, 8vw, 64px);
+    line-height:1.05;
+    margin-bottom:14px;
+  }
+  .welcome h1 em{ color:var(--berry); font-style:italic; }
+  .welcome p{
+    color:var(--taupe);
+    font-size:15px;
+    max-width:420px;
+    margin:0 auto 34px;
+    line-height:1.6;
+  }
+  .names-edit{
+    display:inline-flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:26px;
+    font-family:'Space Mono';
+    font-size:11px;
+    color:var(--taupe);
+    text-decoration:underline;
+    text-underline-offset:3px;
+    opacity:0.7;
+  }
+
+  .btn-primary{
+    background:var(--ink);
+    color:var(--ivory);
+    padding:16px 42px;
+    font-size:13px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    font-family:'Jost';
+    font-weight:500;
+    border-radius:1px;
+    transition:transform .25s, background .25s;
+  }
+  .btn-primary:hover{ transform:translateY(-2px); background:var(--berry); }
+  .btn-primary:disabled{opacity:.4; cursor:not-allowed; transform:none;}
+
+  .btn-outline{
+    border:1px solid var(--ink);
+    color:var(--ink);
+    padding:14px 36px;
+    font-size:12px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    background:transparent;
+    transition:all .25s;
+  }
+  .btn-outline:hover{ background:var(--ink); color:var(--ivory); }
+
+  .btn-text{
+    color:var(--taupe);
+    font-size:12px;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+
+  /* ---------- Choice cards (format & template) ---------- */
+  .choice-header{ text-align:center; margin-bottom:28px; }
+  .choice-header h2{ font-size:30px; }
+  .choice-header p{ color:var(--taupe); font-size:13px; margin-top:6px;}
+
+  .format-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+    margin-bottom:30px;
+  }
+  .format-card{
+    border:1px solid var(--gold-soft);
+    background:var(--champagne);
+    padding:26px 16px;
+    text-align:center;
+    transition:border-color .25s, transform .25s;
+  }
+  .format-card:hover{ border-color:var(--gold); transform:translateY(-3px); }
+  .format-card.selected{ border-color:var(--berry); background:#F6E9E4; }
+  .format-card .glyph{
+    width:44px; height:60px;
+    margin:0 auto 14px;
+    border:1.5px solid var(--ink);
+    display:flex;
+    flex-direction:column;
+    justify-content:space-evenly;
+    padding:4px;
+  }
+  .format-card .glyph i{ display:block; background:var(--gold-soft); height:8px; }
+  .format-card h3{ font-size:19px; margin-bottom:4px; }
+  .format-card span{ color:var(--taupe); font-size:11px; font-family:'Space Mono'; }
+
+  .template-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill, minmax(120px,1fr));
+    gap:14px;
+    margin-bottom:26px;
+  }
+  .tpl-card{
+    aspect-ratio:3/4;
+    border:1px solid var(--gold-soft);
+    background:var(--champagne);
+    position:relative;
+    overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    transition:border-color .2s;
+  }
+  .tpl-card img{ width:100%; height:100%; object-fit:cover; }
+  .tpl-card.selected{ border:2px solid var(--berry); }
+  .tpl-card .tpl-label{
+    position:absolute; bottom:0; left:0; right:0;
+    background:rgba(46,42,36,0.72);
+    color:var(--ivory);
+    font-size:10px; font-family:'Space Mono';
+    padding:5px 6px;
+    text-align:center;
+  }
+  .tpl-card.none-card{ flex-direction:column; gap:6px; color:var(--taupe); font-size:11px; }
+  .tpl-upload{
+    border:1px dashed var(--taupe);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px; color:var(--taupe); font-size:24px; font-family:'Cormorant Garamond';
+  }
+  .tpl-upload span{ font-size:10px; font-family:'Space Mono'; letter-spacing:0.05em; }
+  .tpl-upload input{ display:none; }
+  .tpl-remove{
+    position:absolute; top:4px; right:4px;
+    width:18px; height:18px; border-radius:50%;
+    background:var(--ink); color:var(--ivory);
+    font-size:11px; line-height:18px; text-align:center;
+  }
+
+  .actions-row{
+    display:flex; justify-content:center; gap:14px; margin-top:8px; flex-wrap:wrap;
+  }
+
+  /* ---------- Capture screen ---------- */
+  .capture-wrap{ text-align:center; }
+  .video-frame{
+    width:100%; max-width:480px;
+    margin:0 auto 22px;
+    aspect-ratio:3/4;
+    background:#1c1a17;
+    position:relative;
+    overflow:hidden;
+  }
+  video{
+    width:100%; height:100%; object-fit:cover;
+    transform:scaleX(-1);
+  }
+  .flash{
+    position:absolute; inset:0; background:#fff; opacity:0;
+    pointer-events:none;
+  }
+  .flash.go{ animation:flashpop .35s ease; }
+  @keyframes flashpop{ 0%{opacity:0.9;} 100%{opacity:0;} }
+
+  .countdown-num{
+    position:absolute; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Space Mono', monospace;
+    font-size:110px; font-weight:700;
+    color:#fff;
+    text-shadow:0 2px 18px rgba(0,0,0,0.5);
+    opacity:0;
+    pointer-events:none;
+  }
+  .countdown-num.show{ animation:bloom .9s ease; }
+  @keyframes bloom{
+    0%{opacity:0; transform:scale(0.6);}
+    30%{opacity:1; transform:scale(1.08);}
+    70%{opacity:1; transform:scale(1);}
+    100%{opacity:0; transform:scale(1);}
+  }
+
+  .progress-dots{ display:flex; justify-content:center; gap:9px; margin-bottom:20px; }
+  .progress-dots i{
+    width:8px; height:8px; border-radius:50%;
+    border:1px solid var(--gold);
+    display:block;
+  }
+  .progress-dots i.filled{ background:var(--gold); }
+
+  .capture-hint{ color:var(--taupe); font-size:13px; margin-bottom:22px; }
+
+  /* ---------- Result screen ---------- */
+  .result-wrap{ text-align:center; }
+  #resultCanvas{
+    max-width:100%;
+    max-height:60vh;
+    border:1px solid var(--gold-soft);
+    background:#fff;
+  }
+  .result-actions{
+    display:flex; flex-wrap:wrap; justify-content:center; gap:12px; margin-top:26px;
+  }
+
+  /* ---------- Settings modal ---------- */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(46,42,36,0.55);
+    display:none; align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal-backdrop.show{ display:flex; }
+  .modal{
+    background:var(--ivory);
+    max-width:420px; width:100%;
+    padding:30px 26px;
+    border:1px solid var(--gold-soft);
+  }
+  .modal h3{ font-size:22px; margin-bottom:16px; }
+  .modal label{
+    display:block; font-family:'Space Mono'; font-size:10px;
+    letter-spacing:0.05em; text-transform:uppercase;
+    color:var(--taupe); margin:14px 0 6px;
+  }
+  .modal input[type=text]{
+    width:100%; padding:11px 12px; border:1px solid var(--gold-soft);
+    background:#fff; font-size:14px; color:var(--ink);
+  }
+  .modal .modal-actions{ display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
+  .modal p.help{ font-size:11px; color:var(--taupe); line-height:1.6; margin-top:6px; }
+  .toast{
+    position:fixed; bottom:26px; left:50%; transform:translateX(-50%);
+    background:var(--ink); color:var(--ivory);
+    padding:12px 22px; font-size:13px;
+    z-index:60; opacity:0; pointer-events:none; transition:opacity .3s;
+  }
+  .toast.show{ opacity:1; }
+
+  footer{
+    text-align:center; padding:18px; font-family:'Space Mono';
+    font-size:10px; letter-spacing:0.08em; color:var(--taupe); opacity:0.6;
+  }
+
+  @media(max-width:480px){
+    .format-grid{ grid-template-columns:1fr 1fr; }
+    .welcome h1{ font-size:38px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div class="brandmark" id="brandmark">Elang &amp; Kirana</div>
+    <div class="drive-status">
+      <span class="drive-dot" id="driveDot"></span>
+      <span id="driveLabel">Drive belum tersambung</span>
+      <button id="driveConnectBtn">Sambungkan</button>
+    </div>
+  </div>
+
+  <div class="stepper" id="stepper">
+    <div class="step-chip" data-step="0">Mulai</div>
+    <div class="step-chip" data-step="1">Format</div>
+    <div class="step-chip" data-step="2">Template</div>
+    <div class="step-chip" data-step="3">Berpose</div>
+    <div class="step-chip" data-step="4">Simpan</div>
+  </div>
+
+  <main>
+
+    <!-- SCREEN 0: WELCOME -->
+    <section class="screen active" data-screen="0">
+      <div class="welcome">
+        <div class="eyebrow">Photobooth Pernikahan</div>
+        <h1>Abadikan momen<br><em>hari bahagia</em> ini</h1>
+        <p>Ambil foto, pilih bingkai, dan hasilnya otomatis tersimpan — bisa diunduh langsung atau diunggah ke Google Drive.</p>
+        <div class="names-edit" id="editNamesBtn">✎ ubah nama &amp; tanggal</div><br>
+        <button class="btn-primary" id="startBtn">Mulai Berfoto</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 1: FORMAT -->
+    <section class="screen" data-screen="1">
+      <div class="choice-header">
+        <h2>Pilih Format Foto</h2>
+        <p>Tentukan tampilan hasil akhir sebelum berpose</p>
+      </div>
+      <div class="format-grid">
+        <button class="format-card" data-format="strip">
+          <div class="glyph"><i></i><i></i><i></i><i></i></div>
+          <h3>Strip</h3>
+          <span>4 FOTO BERURUTAN</span>
+        </button>
+        <button class="format-card" data-format="single">
+          <div class="glyph"><i style="height:38px; margin:auto;"></i></div>
+          <h3>Single</h3>
+          <span>1 FOTO UTUH</span>
+        </button>
+      </div>
+      <div class="actions-row">
+        <button class="btn-text" id="backTo0">← kembali</button>
+        <button class="btn-primary" id="toStep2" disabled>Lanjut</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: TEMPLATE -->
+    <section class="screen" data-screen="2">
+      <div class="choice-header">
+        <h2>Pilih Bingkai / Template</h2>
+        <p>Unggah desain PNG (dengan area transparan) dari Canva Anda</p>
+      </div>
+      <div class="template-grid" id="templateGrid">
+        <button class="tpl-card none-card selected" data-tpl="none">
+          <span>Tanpa Bingkai</span>
+          <span class="mono" style="font-size:9px;">POLOS</span>
+        </button>
+        <label class="tpl-card tpl-upload">
+          <span>+</span>
+          <span>Unggah PNG</span>
+          <input type="file" id="tplUploadInput" accept="image/png" multiple>
+        </label>
+      </div>
+      <p class="help" style="text-align:center; color:var(--taupe); font-size:11px; margin-bottom:20px;">
+        Ukuran kanvas — Strip: 900×2700px · Single: 1600×2000px. Desain bingkai di Canva memakai ukuran ini agar area transparan pas dengan posisi foto.
+      </p>
+      <div class="actions-row">
+        <button class="btn-text" id="backTo1">← kembali</button>
+        <button class="btn-primary" id="toStep3">Lanjut ke Kamera</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 3: CAPTURE -->
+    <section class="screen" data-screen="3">
+      <div class="capture-wrap framed">
+        <span class="cbl"></span><span class="cbr"></span>
+        <div class="video-frame">
+          <video id="video" autoplay playsinline muted></video>
+          <div class="countdown-num" id="countdownNum"></div>
+          <div class="flash" id="flash"></div>
+        </div>
+      </div>
+      <div class="progress-dots" id="progressDots"></div>
+      <p class="capture-hint" id="captureHint">Posisikan wajah di tengah, lalu tekan mulai</p>
+      <div class="actions-row">
+        <button class="btn-outline" id="flipCamBtn">⟲ Putar Kamera</button>
+        <button class="btn-primary" id="captureBtn">Mulai Ambil Foto</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 4: RESULT -->
+    <section class="screen" data-screen="4">
+      <div class="result-wrap">
+        <canvas id="resultCanvas"></canvas>
+        <div class="result-actions">
+          <button class="btn-outline" id="retakeBtn">Foto Ulang</button>
+          <button class="btn-primary" id="downloadBtn">Unduh Foto</button>
+          <button class="btn-primary" id="uploadDriveBtn" style="background:var(--taupe);">Simpan ke Drive</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer>DIBUAT UNTUK — <span id="footerNames">ELANG &amp; KIRANA</span></footer>
+</div>
+
+<!-- Settings modal -->
+<div class="modal-backdrop" id="namesModalBackdrop">
+  <div class="modal">
+    <h3>Detail Acara</h3>
+    <label>Nama Pengantin</label>
+    <input type="text" id="namesInput" value="Elang & Kirana">
+    <div class="modal-actions">
+      <button class="btn-text" id="closeNamesModal">Batal</button>
+      <button class="btn-primary" id="saveNamesModal">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<!-- Drive setup modal -->
+<div class="modal-backdrop" id="driveModalBackdrop">
+  <div class="modal">
+    <h3>Sambungkan Google Drive</h3>
+    <label>Google Client ID</label>
+    <input type="text" id="clientIdInput" placeholder="xxxxxxxx.apps.googleusercontent.com">
+    <p class="help">Belum punya Client ID? Lihat panduan lengkap di percakapan Claude. Client ID hanya tersimpan di sesi ini (tidak dikirim ke mana pun).</p>
+    <label>ID Folder Drive (opsional)</label>
+    <input type="text" id="folderIdInput" placeholder="Kosongkan untuk simpan di My Drive">
+    <div class="modal-actions">
+      <button class="btn-text" id="closeDriveModal">Batal</button>
+      <button class="btn-primary" id="saveDriveModal">Sambungkan</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script>
+/* ===================== STATE ===================== */
+const state = {
+  screen: 0,
+  format: null,          // 'strip' | 'single'
+  templates: [],         // {id, name, dataUrl}
+  selectedTpl: 'none',
+  stream: null,
+  facingMode: 'user',
+  shots: [],             // captured image dataURLs
+  names: 'Elang & Kirana',
+  finalBlob: null,
+  gis: { clientId: '', folderId: '', tokenClient: null, accessToken: null }
+};
+
+const SLOT = {
+  strip: { w:900, h:2700, shots:4, slotW:780, slotH:560, gap:24, marginTop:130, marginX:60 },
+  single:{ w:1600, h:2000, shots:1, slotW:1440, slotH:1720, gap:0, marginTop:140, marginX:80 }
+};
+
+/* ===================== HELPERS ===================== */
+const $ = sel => document.querySelector(sel);
+const $$ = sel => document.querySelectorAll(sel);
+
+function showToast(msg){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+function goTo(step){
+  state.screen = step;
+  $$('.screen').forEach(s => s.classList.toggle('active', +s.dataset.screen === step));
+  $$('.step-chip').forEach(c=>{
+    const n = +c.dataset.step;
+    c.classList.toggle('active', n===step);
+    c.classList.toggle('done', n<step);
+  });
+  if(step===3) initCamera();
+  if(step!==3 && state.stream){
+    state.stream.getTracks().forEach(t=>t.stop());
+    state.stream = null;
+  }
+}
+
+/* ===================== WELCOME / NAMES ===================== */
+$('#editNamesBtn').onclick = ()=> $('#namesModalBackdrop').classList.add('show');
+$('#closeNamesModal').onclick = ()=> $('#namesModalBackdrop').classList.remove('show');
+$('#saveNamesModal').onclick = ()=>{
+  state.names = $('#namesInput').value.trim() || 'Elang & Kirana';
+  $('#brandmark').textContent = state.names;
+  $('#footerNames').textContent = state.names.toUpperCase();
+  $('#namesModalBackdrop').classList.remove('show');
+};
+$('#startBtn').onclick = ()=> goTo(1);
+$('#backTo0').onclick = ()=> goTo(0);
+
+/* ===================== FORMAT ===================== */
+$$('.format-card').forEach(card=>{
+  card.onclick = ()=>{
+    $$('.format-card').forEach(c=>c.classList.remove('selected'));
+    card.classList.add('selected');
+    state.format = card.dataset.format;
+    $('#toStep2').disabled = false;
+  };
+});
+$('#toStep2').onclick = ()=> goTo(2);
+
+/* ===================== TEMPLATE ===================== */
+function renderTemplateGrid(){
+  const grid = $('#templateGrid');
+  grid.querySelectorAll('.tpl-card:not(.none-card):not(.tpl-upload)').forEach(n=>n.remove());
+  state.templates.forEach(tpl=>{
+    const el = document.createElement('button');
+    el.className = 'tpl-card' + (state.selectedTpl===tpl.id ? ' selected':'');
+    el.dataset.tpl = tpl.id;
+    el.innerHTML = `<img src="${tpl.dataUrl}" alt="${tpl.name}"><span class="tpl-label">${tpl.name}</span><span class="tpl-remove" data-remove="${tpl.id}">×</span>`;
+    grid.insertBefore(el, grid.querySelector('.tpl-upload'));
+  });
+}
+$('#templateGrid').addEventListener('click', e=>{
+  const remove = e.target.closest('[data-remove]');
+  if(remove){
+    e.stopPropagation();
+    state.templates = state.templates.filter(t=>t.id !== remove.dataset.remove);
+    if(state.selectedTpl===remove.dataset.remove) state.selectedTpl='none';
+    renderTemplateGrid();
+    return;
+  }
+  const card = e.target.closest('.tpl-card');
+  if(!card || card.classList.contains('tpl-upload')) return;
+  state.selectedTpl = card.dataset.tpl;
+  $$('.tpl-card').forEach(c=>c.classList.remove('selected'));
+  card.classList.add('selected');
+});
+$('#tplUploadInput').addEventListener('change', e=>{
+  [...e.target.files].forEach(file=>{
+    const reader = new FileReader();
+    reader.onload = ev=>{
+      const id = 'tpl_' + Date.now() + Math.random().toString(36).slice(2,6);
+      state.templates.push({ id, name:file.name.replace(/\.png$/i,''), dataUrl:ev.target.result });
+      renderTemplateGrid();
+    };
+    reader.readAsDataURL(file);
+  });
+});
+$('#backTo1').onclick = ()=> goTo(1);
+$('#toStep3').onclick = ()=>{
+  state.shots = [];
+  goTo(3);
+};
+
+/* ===================== CAMERA / CAPTURE ===================== */
+async function initCamera(){
+  try{
+    if(state.stream) state.stream.getTracks().forEach(t=>t.stop());
+    state.stream = await navigator.mediaDevices.getUserMedia({
+      video:{ facingMode: state.facingMode, width:{ideal:1280}, height:{ideal:1600} },
+      audio:false
+    });
+    $('#video').srcObject = state.stream;
+  }catch(err){
+    showToast('Tidak bisa mengakses kamera: ' + err.message);
+  }
+  buildDots();
+}
+$('#flipCamBtn').onclick = ()=>{
+  state.facingMode = state.facingMode==='user' ? 'environment' : 'user';
+  initCamera();
+};
+
+function buildDots(){
+  const n = SLOT[state.format].shots;
+  const wrap = $('#progressDots');
+  wrap.innerHTML='';
+  for(let i=0;i<n;i++){
+    const dot = document.createElement('i');
+    if(i < state.shots.length) dot.classList.add('filled');
+    wrap.appendChild(dot);
+  }
+}
+
+async function countdownThenShoot(){
+  const num = $('#countdownNum');
+  for(let n=3; n>=1; n--){
+    num.textContent = n;
+    num.classList.remove('show'); void num.offsetWidth; num.classList.add('show');
+    await new Promise(r=>setTimeout(r, 800));
+  }
+  $('#flash').classList.remove('go'); void $('#flash').offsetWidth; $('#flash').classList.add('go');
+  const video = $('#video');
+  const cvs = document.createElement('canvas');
+  cvs.width = video.videoWidth; cvs.height = video.videoHeight;
+  const ctx = cvs.getContext('2d');
+  ctx.translate(cvs.width,0); ctx.scale(-1,1); // mirror to match preview
+  ctx.drawImage(video, 0, 0, cvs.width, cvs.height);
+  state.shots.push(cvs.toDataURL('image/png'));
+  buildDots();
+}
+
+$('#captureBtn').onclick = async ()=>{
+  const btn = $('#captureBtn');
+  btn.disabled = true;
+  const total = SLOT[state.format].shots;
+  state.shots = [];
+  buildDots();
+  for(let i=0;i<total;i++){
+    $('#captureHint').textContent = `Foto ${i+1} dari ${total} — bersiap...`;
+    await countdownThenShoot();
+    await new Promise(r=>setTimeout(r, 400));
+  }
+  $('#captureHint').textContent = 'Selesai! Menyusun hasil...';
+  await composeFinal();
+  btn.disabled = false;
+  goTo(4);
+};
+
+/* ===================== COMPOSE FINAL ===================== */
+function loadImg(src){
+  return new Promise(res=>{
+    const img = new Image();
+    img.onload = ()=>res(img);
+    img.src = src;
+  });
+}
+
+async function composeFinal(){
+  const cfg = SLOT[state.format];
+  const cvs = $('#resultCanvas');
+  cvs.width = cfg.w; cvs.height = cfg.h;
+  const ctx = cvs.getContext('2d');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,cfg.w,cfg.h);
+
+  const imgs = await Promise.all(state.shots.map(loadImg));
+  imgs.forEach((img, i)=>{
+    let x, y;
+    if(state.format==='strip'){
+      x = cfg.marginX;
+      y = cfg.marginTop + i*(cfg.slotH + cfg.gap);
+    }else{
+      x = cfg.marginX; y = cfg.marginTop;
+    }
+    // cover-fit draw
+    const sw = cfg.slotW, sh = cfg.slotH;
+    const ir = img.width/img.height, sr = sw/sh;
+    let dw, dh, dx, dy;
+    if(ir > sr){ dh = img.height; dw = dh*sr; dx=(img.width-dw)/2; dy=0; }
+    else{ dw = img.width; dh = dw/sr; dx=0; dy=(img.height-dh)/2; }
+    ctx.drawImage(img, dx, dy, dw, dh, x, y, sw, sh);
+  });
+
+  // caption
+  await document.fonts.ready;
+  ctx.fillStyle = '#2E2A24';
+  ctx.textAlign = 'center';
+  ctx.font = `italic 600 ${cfg.w*0.055}px 'Cormorant Garamond'`;
+  ctx.fillText(state.names, cfg.w/2, cfg.marginTop*0.62);
+
+  if(state.selectedTpl !== 'none'){
+    const tpl = state.templates.find(t=>t.id===state.selectedTpl);
+    if(tpl){
+      const timg = await loadImg(tpl.dataUrl);
+      ctx.drawImage(timg, 0, 0, cfg.w, cfg.h);
+    }
+  }
+
+  cvs.toBlob(blob=>{ state.finalBlob = blob; }, 'image/png');
+}
+
+$('#retakeBtn').onclick = ()=>{ state.shots=[]; goTo(3); };
+$('#downloadBtn').onclick = ()=>{
+  const a = document.createElement('a');
+  a.href = $('#resultCanvas').toDataURL('image/png');
+  a.download = `photobooth-${Date.now()}.png`;
+  a.click();
+};
+
+/* ===================== GOOGLE DRIVE ===================== */
+$('#driveConnectBtn').onclick = ()=> $('#driveModalBackdrop').classList.add('show');
+$('#closeDriveModal').onclick = ()=> $('#driveModalBackdrop').classList.remove('show');
+
+$('#saveDriveModal').onclick = ()=>{
+  const cid = $('#clientIdInput').value.trim();
+  if(!cid){ showToast('Isi Client ID terlebih dahulu'); return; }
+  state.gis.clientId = cid;
+  state.gis.folderId = $('#folderIdInput').value.trim();
+  $('#driveModalBackdrop').classList.remove('show');
+  initGis();
+};
+
+function initGis(){
+  if(!window.google || !google.accounts){ showToast('Memuat pustaka Google, coba lagi sesaat.'); return; }
+  state.gis.tokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: state.gis.clientId,
+    scope: 'https://www.googleapis.com/auth/drive.file',
+    callback: (resp)=>{
+      if(resp.error){ showToast('Gagal menyambungkan Drive'); return; }
+      state.gis.accessToken = resp.access_token;
+      $('#driveDot').classList.add('on');
+      $('#driveLabel').textContent = 'Drive tersambung';
+      $('#driveConnectBtn').textContent = 'Ganti akun';
+      showToast('Google Drive tersambung');
+    }
+  });
+  state.gis.tokenClient.requestAccessToken();
+}
+
+$('#uploadDriveBtn').onclick = async ()=>{
+  if(!state.gis.accessToken){
+    showToast('Sambungkan Google Drive terlebih dahulu (pojok kanan atas)');
+    $('#driveModalBackdrop').classList.add('show');
+    return;
+  }
+  if(!state.finalBlob){ showToast('Foto belum siap'); return; }
+
+  const metadata = {
+    name: `photobooth-${state.names.replace(/\s+/g,'-')}-${Date.now()}.png`,
+    mimeType: 'image/png'
+  };
+  if(state.gis.folderId) metadata.parents = [state.gis.folderId];
+
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], {type:'application/json'}));
+  form.append('file', state.finalBlob);
+
+  showToast('Mengunggah ke Drive...');
+  try{
+    const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+      method:'POST',
+      headers:{ Authorization: 'Bearer ' + state.gis.accessToken },
+      body: form
+    });
+    if(!res.ok) throw new Error('HTTP ' + res.status);
+    showToast('Foto tersimpan ke Google Drive ✓');
+  }catch(err){
+    showToast('Gagal mengunggah: ' + err.message);
+  }
+};
+
+/* ===================== PWA: SERVICE WORKER ===================== */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
